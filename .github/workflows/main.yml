@@ -1,0 +1,35 @@
+name: Build ModMenu
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: unzip -q Android-Mod-Menu-5.0.zip -d src
+
+      - name: Download Android NDK
+        run: |
+          wget -q https://dl.google.com/android/repository/android-ndk-r25b-linux.zip
+          unzip -q android-ndk-r25b-linux.zip
+          echo "NDK=$PWD/android-ndk-r25b" >> $GITHUB_ENV
+
+      - name: Build .so
+        run: |
+          JNI_DIR=$(dirname "$(find src -name Android.mk | head -n 1)")
+          echo "JNI_DIR=$JNI_DIR"
+          cd "$JNI_DIR"
+          "$NDK/ndk-build" NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=./Android.mk NDK_APPLICATION_MK=./Application.mk -j$(nproc)
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          find . -name "*.so" -exec cp {} "$GITHUB_WORKSPACE/out/" \;
+
+      - name: Upload .so
+        uses: actions/upload-artifact@v4
+        with:
+          name: modmenu-so
+          path: out/*.so
